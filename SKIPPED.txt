@@ -1,0 +1,3 @@
+These files of the project are not in this zip:
+
+  (0.0 MB): its path would unpack outside the folder

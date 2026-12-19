@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <base href="." />
+  <title>Font Editor & Gallery (Secure)</title>
+  <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss: blob:;">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <h1>Font Editor & Gallery</h1>
+      <span class="small">Secure, crash-resistant</span>
+      <div class="theme-selector" style="display: flex; align-items: center; gap: 8px;">
+        <label class="small" for="uiThemeSelect">Theme</label>
+        <select id="uiThemeSelect" style="padding: 4px 8px; font-size: 12px; height: 32px;">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+      <button id="metadataBtn" style="background: #2e7d32; height: 32px; margin-right: 8px;">🔤 Metadata & License</button>
+      <button id="configBtn" style="background: #555; height: 32px;">⚙ Settings & Migration</button>
+    </div>
+
+
+
+    <div class="panel">
+      <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="margin:0;">Editor</h2>
+        <button id="startOverBtn" style="background:#d32f2f; height: 32px;" title="Clear all character data and start from scratch">🗑 Start Over</button>
+      </div>
+      <div class="controls">
+        <div class="control-group-row">
+          <div class="stepper-input">
+            <label class="small">Width</label>
+            <div class="stepper-controls">
+              <button class="stepper-btn" id="gridWidthDec">-</button>
+              <input id="gridWidthInput" type="number" value="8" min="4">
+              <button class="stepper-btn" id="gridWidthInc">+</button>
+            </div>
+          </div>
+          <div class="stepper-input">
+            <label class="small">Height</label>
+            <div class="stepper-controls">
+              <button class="stepper-btn" id="gridHeightDec">-</button>
+              <input id="gridHeightInput" type="number" value="8" min="4">
+              <button class="stepper-btn" id="gridHeightInc">+</button>
+            </div>
+          </div>
+          <div class="stepper-input">
+            <label class="small">Pixel Aspect (W:H)</label>
+            <select id="pixelAspectSelect" style="height: 32px; font-size: 12px; padding: 4px 8px;">
+              <option value="1">1:1 (Square)</option>
+              <option value="2">2:1 (Double Wide)</option>
+              <option value="0.5">1:2 (Tall)</option>
+              <option value="1.2">1.2:1 (Fat)</option>
+            </select>
+          </div>
+          <button id="setSizeBtn">Set Size</button>
+          <div class="divider-v" style="height: 32px;"></div>
+          <div class="stepper-input">
+            <label class="small">Glyph Set / Language</label>
+            <select id="glyphSetSelect" style="height: 32px; font-size: 12px; padding: 4px 8px;">
+              <option value="basic">Basic ASCII</option>
+              <option value="multilingual">Latin Extended (All)</option>
+              <option value="german">German (Deutsch)</option>
+              <option value="french">French (Français)</option>
+              <option value="spanish">Spanish (Español)</option>
+              <option value="cyrillic">Cyrillic (Кириллица)</option>
+              <option value="armenian">Armenian (Հայերեն)</option>
+              <option value="petscii">PETSCII (CBM Retro)</option>
+            </select>
+          </div>
+          <button id="addCharBtn" title="Add specific Unicode character to active set">➕ Add Char...</button>
+        </div>
+
+        <div class="control-group-row">
+          <div class="small" style="align-self: center; margin-right: 4px;">Click characters to edit; set Baseline in the editor tools.</div>
+        </div>
+
+        <div class="control-group-row">
+          <button id="undoBtn" disabled>Undo</button>
+          <button id="redoBtn" disabled>Redo</button>
+          <button id="historyBtn" disabled>History</button>
+        </div>
+
+        <div class="control-group-row">
+          <div class="paint-dropdown main-menu-dropdown">
+            <button class="menu-trigger">Operations ▾</button>
+            <div class="paint-dropdown-content">
+              <div class="menu-item-has-submenu">
+                <button class="submenu-trigger">Alignment ▸</button>
+                <div class="paint-dropdown-content submenu">
+                  <button id="nudgeBtn">Nudge Font...</button>
+                  <button id="autoNudgeLeftAllBtn">Auto Nudge Left All</button>
+                  <button id="trimAllWidthsBtn">Trim All Widths</button>
+                  <button id="removeTrimAllBtn">Remove Trim All</button>
+                  <button id="autoSpaceAllBtn">Auto-Space (Bearings)...</button>
+                  <button id="kerningBtn">↔ Kerning Pairs</button>
+                  <hr>
+                  <button id="alignDiacriticsBtn">Align Diacritics...</button>
+                </div>
+              </div>
+              <div class="menu-item-has-submenu">
+                <button class="submenu-trigger">Transformations ▸</button>
+                <div class="paint-dropdown-content submenu">
+                  <button id="resampleBtn">Resample Font...</button>
+                  <button id="resizeCanvasBtn">Resize Canvas...</button>
+                  <hr>
+                  <button id="outlineAllBtn">Outline All</button>
+                  <button id="mirrorPairsBtn">Auto-Mirror Pairs</button>
+                  <button id="rmEvenBtn">Remove Even Rows</button>
+                  <button id="rmOddBtn">Remove Odd Rows</button>
+                </div>
+              </div>
+              <div class="menu-item-has-submenu">
+                <button class="submenu-trigger">Color ▸</button>
+                <div class="paint-dropdown-content submenu">
+                  <button id="replaceColorAllBtn">Replace Color All...</button>
+                  <button id="invertAllBtn">Invert All</button>
+                </div>
+              </div>
+              <hr>
+              <button id="copyUpToLowBtn">Copy A-Z to a-z</button>
+              <button id="copyLowToUpBtn">Copy a-z to A-Z</button>
+              <button id="frankensteinBtn">Frankenstein Randomize</button>
+            </div>
+          </div>
+
+          <div class="paint-dropdown main-menu-dropdown">
+            <button class="menu-trigger">Import ▾</button>
+            <div class="paint-dropdown-content">
+              <button id="importBinBtn">Import BIN</button>
+              <button id="importJsonBtn">Import JSON</button>
+              <button id="importOtfBtn">Import OTF / TTF</button>
+              <button id="openBmfontImportBtn">Import BMFont...</button>
+              <hr>
+              <button id="subsetImportBtn">Subset Importer...</button>
+              <button id="spriteSlicerBtn">Sprite Slicer...</button>
+              <button id="manualSelectionBtn">Selection Importer...</button>
+            </div>
+          </div>
+
+          <div class="paint-dropdown main-menu-dropdown">
+            <button class="menu-trigger">Download ▾</button>
+            <div class="paint-dropdown-content">
+              <div class="menu-item-has-submenu">
+                <button class="submenu-trigger">Basic Formats ◂</button>
+                <div class="paint-dropdown-content submenu submenu-left">
+                  <button id="downloadMapPngBtn">Download Map PNG</button>
+                  <button id="downloadBinBtn">Download BIN</button>
+                  <button id="downloadOtfBtn">Download OTF</button>
+                  <button id="downloadTtfBtn">Download TTF</button>
+                  <button id="downloadColorSvgBtn">Download Color SVG Map</button>
+                  <button id="downloadSvgsZipBtn">Download SVGs ZIP</button>
+                </div>
+              </div>
+              <div class="menu-item-has-submenu">
+                <button class="submenu-trigger">Web Dev Tools ◂</button>
+                <div class="paint-dropdown-content submenu submenu-left">
+                  <button id="downloadHtmlPreviewBtn">HTML/JS Component</button>
+                  <button id="downloadBinLoaderBtn">BIN + Loader ZIP</button>
+                  <button id="downloadBinSpecBtn">BIN Spec (MD)</button>
+                  <button id="downloadDefBtn">Char Map DEF (MD)</button>
+                  <button id="downloadWorkspaceBtn">WebSim Workspace CSS</button>
+                </div>
+              </div>
+              <div class="menu-item-has-submenu">
+                <button class="submenu-trigger">Legacy & Game ◂</button>
+                <div class="paint-dropdown-content submenu submenu-left">
+                  <button id="downloadWoff1Btn">WOFF (v1)</button>
+                  <button id="downloadSbixBtn">SBIX (Bitmap TTF)</button>
+                  <button id="downloadWoff2Btn">WOFF2</button>
+                  <button id="downloadBMFontBtn">AngelCode BMFont</button>
+                  <hr>
+                  <button id="downloadGodotBtn">Godot (.tres)</button>
+                  <button id="downloadPhaserBtn">Phaser (XML)</button>
+                </div>
+              </div>
+              <hr>
+              <button id="downloadZipBtn" style="font-weight:bold;">Download Full ZIP</button>
+            </div>
+          </div>
+        </div>
+        
+        <input id="binInput" type="file" accept=".bin" style="display:none;">
+        <input id="jsonInput" type="file" accept=".json" style="display:none;">
+        <input id="otfInput" type="file" accept=".otf,.ttf" style="display:none;">
+        <input id="bmfontFntInput" type="file" accept=".fnt" style="display:none;">
+        <input id="bmfontPngInput" type="file" accept=".png" style="display:none;">
+      </div>
+
+      <div id="fontPreview" class="panel" style="--grid-size:8;">
+        <div class="small">Click any character to edit</div>
+        <div id="charsContainer"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <h3>Text Preview</h3>
+      <div class="row">
+        <input id="previewText" type="text" placeholder="Type to preview..." style="flex:1;">
+        <label>Font Size
+          <select id="fontSizeSelect">
+            <option value="16" selected>16px</option>
+            <option value="24">24px</option>
+            <option value="32">32px</option>
+            <option value="48">48px</option>
+            <option value="64">64px</option>
+          </select>
+        </label>
+        <label>Char spacing <input id="charSpacing" type="number" value="2" min="0"></label>
+        <label>Line spacing <input id="lineSpacing" type="number" value="4" min="0"></label>
+        <label>Word spacing <input id="wordSpacing" type="number" value="8" min="0"></label>
+        <label title="Drag characters in preview to adjust their advance width"><input type="checkbox" id="visualKerningCheck"> Visual Spacing</label>
+        <button id="downloadPreviewPngBtn" title="Download the text preview as a PNG">Download PNG</button>
+        <button id="downloadPreviewSvgBtn">Download Color SVG</button>
+      </div>
+      <div id="previewCanvasWrap" class="panel"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Usage Policy & CC0 License</h2>
+      <div class="policy-container">
+        <header class="policy-header">
+          <h3>Font Gallery Usage Policy</h3>
+          <p class="small">Last updated: May 2026</p>
+        </header>
+
+        <section class="policy-section">
+          <h4>Overview</h4>
+          <p>All fonts in our gallery are dedicated to the public domain under CC0 (Creative Commons Zero) by their copyright owners. This means you can use them freely for any purpose without restriction.</p>
+        </section>
+
+        <section class="policy-section">
+          <h4>CC0 Public Domain Dedication</h4>
+          <p>Every font submitted to our gallery must be:</p>
+          <ul>
+            <li>Submitted by the copyright owner or with explicit permission</li>
+            <li>Released under CC0 (Creative Commons Zero)</li>
+            <li>Free from all copyright restrictions to the fullest extent possible</li>
+          </ul>
+          <p class="policy-important">By submitting fonts to our gallery, copyright owners waive all rights and dedicate their work to the public domain worldwide.</p>
+        </section>
+
+        <section class="policy-section">
+          <h4>What You Can Do</h4>
+          <p><strong>With CC0, you can use fonts for absolutely anything:</strong></p>
+          <ul>
+            <li>Personal and commercial projects without restriction</li>
+            <li>Modify and create derivative works</li>
+            <li>Redistribute original or modified versions</li>
+            <li>Use in products you sell</li>
+            <li>Embed in websites and applications</li>
+            <li>Include in software distributions</li>
+            <li>Use without attribution (though it's appreciated)</li>
+          </ul>
+          <p class="policy-note">No permission needed, no license fees, no restrictions.</p>
+        </section>
+
+        <section class="policy-section">
+          <h4>Attribution (Optional)</h4>
+          <p>Attribution is not required under CC0, but designers appreciate recognition:</p>
+          <ul>
+            <li>Mention the font name and designer when practical</li>
+            <li>Link back to our gallery if publishing online</li>
+            <li>Credit in "about" pages or project documentation</li>
+          </ul>
+        </section>
+
+        <section class="policy-section">
+          <h4>Ethical Considerations</h4>
+          <p>While CC0 grants unrestricted legal rights, we ask users to consider ethical use:</p>
+          <ul>
+            <li>Avoid using fonts for illegal activities</li>
+            <li>Don't use fonts to promote hate speech or discrimination</li>
+            <li>Consider the spirit of open sharing when using these resources</li>
+          </ul>
+          <p class="policy-note">CC0 means we cannot legally restrict usage, but we encourage responsible use of these freely shared resources.</p>
+        </section>
+
+        <section class="policy-section">
+          <h4>Submission Requirements</h4>
+          <p><strong>To submit fonts to our gallery, you must:</strong></p>
+          <ul>
+            <li>Be the copyright owner of the font</li>
+            <li>Have full legal authority to dedicate the work to the public domain</li>
+            <li>Understand that CC0 dedication is irrevocable</li>
+            <li>Confirm the font is your original work or you have proper rights</li>
+          </ul>
+          <p class="policy-important">Submitting fonts you don't own or don't have rights to is prohibited and may result in legal action.</p>
+        </section>
+
+        <section class="policy-section">
+          <h4>Content Restrictions</h4>
+          <p><strong>Submissions must not promote or commit the following:</strong></p>
+          <ul>
+            <li>Pornography or sexual immorality</li>
+            <li>Hate speech or discrimination</li>
+            <li>Crime or violence</li>
+            <li>Drunkenness or substance abuse</li>
+            <li>Sorcery or demonism</li>
+            <li>Similar behaviors or themes</li>
+          </ul>
+          <p>This includes glyph imagery, hidden messages, or stylings promoting such themes.</p>
+          <p class="policy-important">Moderators reserve the right to remove submissions violating these restrictions at their sole discretion.</p>
+        </section>
+
+        <section class="policy-section">
+          <h4>Liability & Warranty</h4>
+          <p>Fonts are provided "as is" without warranty. We are not liable for technical issues, damages, or third-party claims related to font usage.</p>
+        </section>
+
+        <section class="policy-section">
+          <h4>Quick Summary</h4>
+          <div class="policy-summary-grid">
+            <div class="policy-summary-item allowed">
+              <h5>✓ CC0 Public Domain</h5>
+              <ul>
+                <li>Use for anything</li>
+                <li>Modify & Redistribute</li>
+                <li>No attribution required</li>
+              </ul>
+            </div>
+            <div class="policy-summary-item restricted">
+              <h5>⚠ Requirements</h5>
+              <ul>
+                <li>Must be owner</li>
+                <li>Irrevocable CC0</li>
+                <li>No prohibited content</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <hr>
+        <h4>CC0 1.0 Universal Legal Code</h4>
+        <pre id="cc0Text" class="small" style="white-space:pre-wrap;"></pre>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Gallery</h2>
+      <p class="small" style="margin-bottom: 12px; color: var(--primary-color); font-weight: 500;">
+        You should now be able to delete your own fonts from the gallery if they share the same name as another of your submissions, helping to manage and clean up duplicates!
+      </p>
+      <div class="row">
+        <button id="loadGalleryBtn">Load Gallery</button>
+        <button id="exportAllZipBtn" disabled>Export All Fonts (ZIP)</button>
+        <button id="exportMetadataBtn" disabled>Export Database Listing (CSV)</button>
+        <span id="galleryStatus" class="small"></span>
+      </div>
+      <div class="gallery-controls">
+        <input id="gallerySearch" type="text" placeholder="Search font names or families..." style="flex: 2; min-width: 200px;">
+        <select id="contributorSelect" style="flex: 1; min-width: 150px;">
+          <option value="">All Contributors</option>
+        </select>
+        <select id="familySelect" style="flex: 1; min-width: 150px;">
+          <option value="">All Families</option>
+        </select>
+        <select id="tagSelect" style="flex: 1; min-width: 150px;">
+          <option value="">All Tags</option>
+        </select>
+        <select id="widthSelect" style="flex: 1; min-width: 110px;">
+          <option value="">All Widths</option>
+        </select>
+        <select id="heightSelect" style="flex: 1; min-width: 110px;">
+          <option value="">All Heights</option>
+        </select>
+        <label style="white-space: nowrap;">Size:
+          <select id="galleryFontSizeSelect">
+            <option value="16">16px</option>
+            <option value="24" selected>24px</option>
+            <option value="32">32px</option>
+            <option value="48">48px</option>
+            <option value="64">64px</option>
+          </select>
+        </label>
+        <label style="white-space: nowrap;">Sort:
+          <select id="sortSelect">
+            <option value="font_name_asc">Font Family (A-Z)</option>
+            <option value="date_desc" selected>Date (Newest)</option>
+            <option value="date_asc">Date (Oldest)</option>
+            <option value="contributor_asc">Contributor (A-Z)</option>
+            <option value="contributor_desc">Contributor (Z-A)</option>
+          </select>
+        </label>
+        <div class="divider-v"></div>
+        <label id="showAllSubmissionsWrap" style="display: none; white-space: nowrap; color: var(--primary-color); font-weight: bold;" title="Admin only: Disable duplicate filtering">
+          <input type="checkbox" id="showAllSubmissionsCheck"> Show All Subs
+        </label>
+        <div class="row" style="gap: 8px;">
+          <label class="small" style="white-space: nowrap;">Preview Bg:
+            <select id="galleryBgMode">
+              <option value="white" selected>White</option>
+              <option value="black">Black</option>
+              <option value="custom">Custom Swatch</option>
+            </select>
+          </label>
+          <input type="color" id="galleryBgColor" value="#f0f0f0" title="Custom Preview Background Color" style="width: 32px; height: 28px; padding: 2px; border-radius: 4px; display: none;">
+          <label class="small" style="white-space: nowrap;">OTF Preview:
+            <input type="color" id="galleryOtfColor" value="#000000" title="Monochrome OTF Preview Color" style="width: 32px; height: 28px; padding: 2px; border-radius: 4px;">
+          </label>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Submit Your Font</h3>
+        <div class="row">
+          <label style="flex: 1;">Font Name
+            <input id="fontName" type="text" placeholder="Font name (optional)" maxlength="50" style="width: 100%; margin-top: 4px; display: block;">
+          </label>
+          <label style="flex: 1;">Contributor Name
+            <input id="creatorName" type="text" placeholder="Your name (creator)" maxlength="50" style="width: 100%; margin-top: 4px; display: block;">
+          </label>
+        </div>
+        <div class="row">
+          <label style="flex: 1;">Tags (comma separated)
+            <input id="fontTags" type="text" placeholder="Retro, Gothic, Sci-Fi" maxlength="100" style="width: 100%; margin-top: 4px; display: block;">
+          </label>
+          <label style="flex: 1;">Parent Font (Forked From)
+            <select id="parentFontSelect" style="width: 100%; margin-top: 4px; display: block;">
+              <option value="">-- None (Original) --</option>
+            </select>
+          </label>
+        </div>
+        <div class="row" style="align-items: baseline;">
+          <button id="submitBtn">Submit to Gallery</button>
+          <span id="submitSizeInfo" class="small" style="margin-left: 8px; color: #999;"></span>
+        </div>
+        <p class="small">All submissions are CC0 1.0 Universal (Public Domain).</p>
+      </div>
+      <div id="galleryContainer"></div>
+    </div>
+  </div>
+
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loadingText">Processing...</div>
+  </div>
+
+  <div id="errorToast" class="error">
+    <strong>Error:</strong> <span id="errorMsg"></span>
+    <button id="copyErrorBtn" style="margin-left:8px;background:#fff;color:#000;border-radius:4px;padding:4px 8px;">Copy</button>
+    <button style="margin-left:8px;background:#fff;color:#000;border-radius:4px;padding:4px 8px;" onclick="hideError()">Dismiss</button>
+    <div id="errorDetailsContainer" style="display:none;"><details><summary>Details</summary><pre id="errorStack" style="white-space:pre-wrap;font-size:11px;"></pre></details></div>
+  </div>
+
+  <div id="editorModal" class="modal paint-editor-screen" aria-hidden="true">
+      <div class="paint-container">
+        <div class="paint-header">
+          <div class="paint-title">Editing Character: <span id="modalChar"></span></div>
+          <div class="paint-window-controls">
+            <button id="saveCharBtn" class="primary-action" title="Save & Exit">Save & Return</button>
+            <button id="closeModalBtn" class="secondary-action" title="Discard Changes">Cancel</button>
+          </div>
+        </div>
+        
+        <div class="paint-body">
+          <!-- Sidebar Toolbox -->
+          <div class="paint-toolbox">
+            <button class="tool-btn active" data-tool="pencil" title="Pencil [B]"><img src="pencil.png" alt="Pencil"></button>
+            <button class="tool-btn" data-tool="brush" title="Brush [V]"><img src="brush.png" alt="Brush"></button>
+            <button class="tool-btn" data-tool="crayon" title="Crayon [W]"><img src="crayon.png" alt="Crayon"></button>
+            <button class="tool-btn" data-tool="eraser" title="Eraser [E]"><img src="eraser.png" alt="Eraser"></button>
+            <button class="tool-btn" data-tool="fill" title="Fill [F]"><img src="bucket.png" alt="Fill"></button>
+            <button class="tool-btn" data-tool="picker" title="Pick Color [K]"><img src="picker.png" alt="Picker"></button>
+            <button class="tool-btn" data-tool="spray" title="Spray Can [S]"><img src="spray.png" alt="Spray"></button>
+            <button class="tool-btn" data-tool="line" title="Line [L]"><img src="line.png" alt="Line"></button>
+            <button class="tool-btn" data-tool="rect" title="Rectangle [R]"><img src="rect.png" alt="Rect"></button>
+            <button class="tool-btn" data-tool="circle" title="Circle [C]"><img src="circle.png" alt="Circle"></button>
+            <button class="tool-btn" data-tool="oval" title="Oval [O]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;">
+                <ellipse cx="12" cy="12" rx="10" ry="6"></ellipse>
+              </svg>
+            </button>
+            <button class="tool-btn" data-tool="drip" title="Drip Paint [G]"><img src="drip.png" alt="Drip"></button>
+            <button class="tool-btn" data-tool="noise" title="Noise Brush [N]">
+              <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;">
+                <circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="20" cy="4" r="1.5"/>
+                <circle cx="8" cy="16" r="1.5"/><circle cx="16" cy="18" r="1.5"/><circle cx="20" cy="12" r="1.5"/>
+              </svg>
+            </button>
+            <button class="tool-btn" data-tool="gradient" title="Gradient Fill [J]"><div style="width:18px;height:18px;background:linear-gradient(45deg, #000, #fff);border:1px solid #777;"></div></button>
+            <button class="tool-btn" data-tool="gradientBrush" title="Gradient Brush [M]"><div style="width:18px;height:18px;background:linear-gradient(45deg, #f00, #0f0, #00f);border:1px solid #777;border-radius:50%;"></div></button>
+            <button class="tool-btn" data-tool="textureFill" title="Texture/Pattern Fill [P] [U]">
+              <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;">
+                <rect x="2" y="2" width="5" height="5" />
+                <rect x="7" y="7" width="5" height="5" />
+                <rect x="12" y="2" width="5" height="5" />
+                <rect x="17" y="7" width="5" height="5" />
+                <rect x="2" y="12" width="5" height="5" />
+                <rect x="7" y="17" width="5" height="5" />
+                <rect x="12" y="12" width="5" height="5" />
+                <rect x="17" y="17" width="5" height="5" />
+                <rect x="7" y="2" width="5" height="5" fill="none" stroke="currentColor" stroke-width="0.5" />
+                <rect x="2" y="7" width="5" height="5" fill="none" stroke="currentColor" stroke-width="0.5" />
+              </svg>
+            </button>
+            <button class="tool-btn" data-tool="maskBrush" title="Mask/Color-Replace Brush (Paints primary/secondary over selected color only)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;">
+                 <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                 <circle cx="12" cy="12" r="3" fill="currentColor"/>
+              </svg>
+            </button>
+            <button class="tool-btn" data-tool="baseline" title="Set Font Baseline [T] - Click a row to set it as the baseline for the whole font">
+              <img src="baseline.png" alt="Baseline">
+            </button>
+            <button class="tool-btn" data-tool="pan" title="Pan View [H]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;">
+                <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
+                <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
+                <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
+                <path d="M18 8a2 2 0 1 1 4 0v6a8 2 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
+              </svg>
+            </button>
+            
+            <div class="paint-tool-options">
+               <div id="sizeOptions" class="option-group" style="width: 100%;">
+                 <label class="tiny-label">Shape</label>
+                 <select id="toolShapeSelect" style="width: 100%; font-size: 10px; margin-bottom: 2px;">
+                   <option value="round">Round</option>
+                   <option value="square">Square</option>
+                   <option value="calligraphic">Calligraphic</option>
+                   <option value="diamond">Diamond</option>
+                   <option value="custom">Custom Nib</option>
+                 </select>
+                 <button id="editNibBtn" style="width: 100%; font-size: 9px; padding: 2px; margin-bottom: 4px; display: none;">Edit Nib...</button>
+                 <label class="tiny-label">Size</label>
+                 <select id="toolSizeSelect" style="width: 100%; font-size: 10px;">
+                   <option value="1">1px</option>
+                   <option value="2">2px</option>
+                   <option value="3">3px</option>
+                   <option value="4">4px</option>
+                   <option value="5">5px</option>
+                   <option value="8">8px</option>
+                 </select>
+                 <label class="tiny-label line-width-only">Width</label>
+                 <select id="lineWidthSelect" class="line-width-only" style="width: 100%; font-size: 10px;">
+                    <option value="1">1px</option>
+                    <option value="2">2px</option>
+                    <option value="3">3px</option>
+                 </select>
+                 <label class="tiny-label spray-only">Flow</label>
+                 <select id="sprayFlowSelect" class="spray-only" style="width: 100%; font-size: 10px;">
+                    <option value="1">Slow</option>
+                    <option value="3" selected>Med</option>
+                    <option value="8">Fast</option>
+                    <option value="20">Max</option>
+                 </select>
+                 <label class="tiny-label">Symmetry</label>
+                 <div class="row" style="gap: 4px; justify-content: center;">
+                    <label style="font-size: 9px; white-space: nowrap;"><input type="checkbox" id="symHCheck"> H</label>
+                    <label style="font-size: 9px; white-space: nowrap;"><input type="checkbox" id="symVCheck"> V</label>
+                 </div>
+                 <div id="maskToolOptions" style="display:none; width: 100%; margin-top: 6px; border-top: 1px solid #ddd; padding-top: 4px;">
+                   <label class="tiny-label">Paint Over Color:</label>
+                   <div id="maskPaletteGrid" class="palette-grid" style="grid-template-columns: repeat(4, 18px); gap: 2px; justify-content: center;"></div>
+                   <p class="small" style="font-size: 8px; text-align: center; margin-top: 4px;">(Paints primary/secondary over selection)</p>
+                 </div>
+               </div>
+               <div id="shapeFillOptions" class="option-group" style="display:none; width: 100%;">
+                 <div class="shape-fill" data-fill="outline">□ Outline</div>
+                 <div class="shape-fill" data-fill="both">▣ Fill+Out</div>
+                 <div class="shape-fill" data-fill="solid">■ Solid</div>
+               </div>
+               <div id="charWidthOptions" class="option-group" style="width: 100%;">
+                 <label class="tiny-label">Adv. Width</label>
+                 <input id="charWidthInput" type="number" min="1" value="8" style="width:100%; font-size:10px; padding:2px;">
+               </div>
+               <div id="gradientOptions" class="option-group" style="display:none; width: 100%;">
+                 <label class="tiny-label">Type</label>
+                 <select id="gradientTypeSelect" style="width: 100%; font-size: 10px; margin-bottom: 4px;">
+                    <option value="pattern">Custom Pattern</option>
+                    <hr>
+                    <option value="linear-v">Linear V</option>
+                    <option value="linear-h">Linear H</option>
+                    <option value="radial">Radial</option>
+                    <hr>
+                    <option value="tex-marble">Marble</option>
+                    <option value="tex-wood">Wood</option>
+                    <option value="tex-hatch">Hatching</option>
+                    <option value="tex-check">Checker</option>
+                    <hr>
+                    <option value="dither-b2">Bayer 2x2</option>
+                    <option value="dither-b4">Bayer 4x4</option>
+                 </select>
+                 <label class="tiny-label">Gradient Stops</label>
+                 <div id="gradientStopsContainer" style="display:flex; flex-direction: column; gap:2px; width: 100%;"></div>
+                 <button id="addGradientStopBtn" style="font-size:9px; padding:2px 4px; margin-top:4px; width: 100%; background: #777;">+ Add Stop</button>
+               </div>
+            </div>
+          </div>
+
+          <!-- Main Viewport -->
+          <div class="paint-viewport-container">
+            <div class="paint-top-controls">
+               <div class="row" style="gap:4px; flex-shrink:0;">
+                 <label class="small">Zoom</label>
+                 <input id="editorZoom" type="range" min="0.1" max="20" step="0.1" value="4" style="width:60px;">
+                 <input id="editorZoomValue" type="number" step="0.1" min="0.1" max="20" value="4" style="width:45px; font-size:10px; padding:2px;">
+                 <button id="zoomToFitBtn" title="Zoom to Fit" style="padding: 2px 6px; font-size: 10px;">Fit</button>
+               </div>
+               <div class="divider-v"></div>
+               <button id="charUndoBtn" disabled>Undo</button>
+               <button id="charRedoBtn" disabled>Redo</button>
+               <button id="copyCharBtn">Copy</button>
+               <button id="pasteCharBtn">Paste</button>
+               <button id="clearCharBtn">Clear</button>
+               <div class="divider-v"></div>
+               <div class="paint-dropdown">
+                 <button class="menu-trigger">Import ▾</button>
+                 <div class="paint-dropdown-content">
+                   <button id="importGlyphPngBtn">Import PNG as Glyph</button>
+                   <button id="importGlyphSvgBtn">Import SVG as Glyph</button>
+                 </div>
+               </div>
+               <div class="paint-dropdown">
+                 <button class="menu-trigger">Export ▾</button>
+                 <div class="paint-dropdown-content">
+                   <button id="exportGlyphPngBtn">Export Glyph as PNG</button>
+                   <button id="exportGlyphSvgBtn">Export Glyph as SVG</button>
+                 </div>
+               </div>
+               <button id="editPatternBtn">Patterns</button>
+               <button id="jumpPrevGlyphBtn" style="background:#454f5b; color:#fff;" title="Jump to Previous Glyph [Shift+Tab]">< Jump Prev</button>
+               <button id="jumpNextGlyphBtn" style="background:#454f5b; color:#fff;" title="Jump to Next Glyph [Tab]">Jump Next ></button>
+               <div class="divider-v"></div>
+               <div class="paint-dropdown">
+                 <button id="opsMenuBtn">Operations ▾</button>
+                 <div id="opsDropdown" class="paint-dropdown-content">
+                   <button data-op="mirrorH">Flip Horizontal</button>
+                   <button data-op="mirrorV">Flip Vertical</button>
+                   <button data-op="rotate90">Rotate 90° Right</button>
+                   <button id="rotLeftBtn" data-op="rotate90Left">Rotate 90° Left</button>
+                   <button data-op="invert">Invert (B&W Only)</button>
+                   <button data-op="outline">Outline (B&W Only)</button>
+                   <button data-op="rmEven">Remove Even Rows</button>
+                   <button data-op="rmOdd">Remove Odd Rows</button>
+                   <button data-op="nudge">Nudge...</button>
+                   <button data-op="autoNudgeLeft">Auto Nudge Left</button>
+                   <button data-op="trimWidth">Trim Width to Content</button>
+                   <button data-op="removeTrim">Remove Trim</button>
+                   <button data-op="replaceColor">Replace Color...</button>
+                 </div>
+               </div>
+               <input id="imgInput" type="file" accept="image/*" style="display:none;">
+               <input id="glyphSvgInput" type="file" accept=".svg" style="display:none;">
+            </div>
+            <div class="editor-viewport">
+               <div id="editorGrid" class="canvas-editor-wrap">
+                 <canvas id="mainEditorCanvas" aria-label="Character editor grid. Use keyboard shortcuts B, V, E to switch tools."></canvas>
+                 <div id="a11yGrid" class="sr-only" style="position:absolute; width:1px; height:1px; overflow:hidden;"></div>
+               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Palette Bottom Bar -->
+        <div class="paint-footer">
+          <div class="paint-selected-colors">
+            <div id="primaryColorPreview" class="color-preview primary"></div>
+            <div id="secondaryColorPreview" class="color-preview secondary"></div>
+          </div>
+          <div class="paint-palette-container">
+            <div class="row" style="gap:8px; width: 100%; margin-bottom: 8px;">
+              <select id="palettePresetSelect" style="padding: 4px; font-size: 12px;">
+                <option value="pico8">Pico-8</option>
+                <option value="c64">C64</option>
+                <option value="vga">VGA 16</option>
+                <option value="ega">EGA</option>
+                <option value="websafe">Web Safe</option>
+                <option value="apple2">Apple II</option>
+                <option value="bw">Black & White</option>
+              </select>
+              <div class="lospec-import">
+                <select id="lospecSlug" title="Select a popular Lospec palette">
+                  <option value="">-- Lospec Palette --</option>
+                  <option value="pico-8">Pico-8</option>
+                  <option value="sweetie-16">Sweetie 16</option>
+                  <option value="bubblegum-16">Bubblegum 16</option>
+                  <option value="endesga-32">Endesga 32</option>
+                  <option value="pollen8">Pollen8</option>
+                  <option value="apollo">Apollo</option>
+                  <option value="resurrect-64">Resurrect 64</option>
+                  <option value="commodore-64">C64 (Lospec)</option>
+                  <option value="zx-spectrum">ZX Spectrum</option>
+                  <option value="nintendo-entertainment-system">NES</option>
+                  <option value="aap-64">AAP-64</option>
+                  <option value="vinik24">Vinik24</option>
+                  <option value="midnight-ablaze">Midnight Ablaze</option>
+                </select>
+                <button id="importLospecBtn" title="Import selected palette from Lospec">Import</button>
+                <div class="divider-v"></div>
+                <button id="importJascBtn" title="Import a JASC-PAL file (.pal)">Import JASC PAL</button>
+                <input id="jascInput" type="file" accept=".pal" style="display:none;">
+              </div>
+            </div>
+            <div id="paletteGrid" class="palette-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="historyModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>History</h3>
+        <p class="small">Click an entry to revert to that state.</p>
+        <ul id="historyList" style="list-style: none; padding: 0; max-height: 50vh; overflow-y: auto;"></ul>
+        <div class="row" style="margin-top: 16px; justify-content: space-between;">
+          <button id="clearHistoryBtn" style="background: #d32f2f;">Clear History</button>
+          <button id="closeHistoryModalBtn" style="background: #777;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="charNudgeModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>Nudge Character</h3>
+        <p class="small">This will shift the character by a specified amount. Pixels shifted off the edge will be lost.</p>
+        <div class="row">
+          <label>Amount (pixels):
+            <input id="charNudgeAmountInput" type="number" value="1" min="1" style="width: 60px;">
+          </label>
+          <label>Direction:
+            <select id="charNudgeDirectionSelect">
+              <option value="up">Up</option>
+              <option value="down">Down</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </label>
+        </div>
+        <div class="row" style="margin-top: 16px;">
+          <button id="confirmCharNudgeBtn">Nudge</button>
+          <button id="cancelCharNudgeBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="resampleModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>Resample Font</h3>
+        <p class="small">This will scale your entire font to a new size. This action cannot be undone.</p>
+        <div class="row">
+          <label>New Width:
+            <input id="resampleWidthInput" type="number" value="16" min="4" style="width: 60px;">
+          </label>
+          <label>New Height:
+            <input id="resampleHeightInput" type="number" value="16" min="4" style="width: 60px;">
+          </label>
+        </div>
+        <div class="row" id="resampleMethodRow" style="margin-top: 12px; display: none;">
+          <label>Resample Method:
+            <select id="resampleMethodSelect">
+              <option value="smooth">Smooth (Bilinear/Bicubic)</option>
+              <option value="nearest">Nearest Neighbor (Pixel Perfect)</option>
+            </select>
+          </label>
+        </div>
+        <div class="row" style="margin-top: 16px;">
+          <button id="confirmResampleBtn">Resample</button>
+          <button id="cancelResampleBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="resizeCanvasModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>Resize Font Canvas</h3>
+        <p class="small">This will change the grid dimensions for all characters, cropping or adding empty space. This action cannot be undone.</p>
+        <div class="row">
+          <label>New Width:
+            <input id="resizeWidthInput" type="number" value="16" min="4" style="width: 60px;">
+          </label>
+          <label>New Height:
+            <input id="resizeHeightInput" type="number" value="16" min="4" style="width: 60px;">
+          </label>
+        </div>
+        <div class="row" style="margin-top: 16px;">
+          <button id="confirmResizeBtn">Resize</button>
+          <button id="cancelResizeBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="nudgeModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>Nudge Font</h3>
+        <p class="small">This will shift all characters in the font by a specified amount. Pixels shifted off the edge will be lost.</p>
+        <div class="row">
+          <label>Amount (pixels):
+            <input id="nudgeAmountInput" type="number" value="1" min="1" style="width: 60px;">
+          </label>
+          <label>Direction:
+            <select id="nudgeDirectionSelect">
+              <option value="up">Up</option>
+              <option value="down">Down</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </label>
+        </div>
+        <div class="row" style="margin-top: 16px;">
+          <button id="confirmNudgeBtn">Nudge</button>
+          <button id="cancelNudgeBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="galleryWarningModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>Warning</h3>
+        <p>Some lines and patterns can cause epileptic seizures. Some fonts on this page may include high contrast repeating patterns which might induce these seizures in sensative persons. Continue loading anyway?</p>
+        <div class="row" style="margin-top: 16px;">
+          <button id="confirmLoadGalleryBtn">Continue</button>
+          <button id="cancelLoadGalleryBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="patternModal" class="modal" aria-hidden="true" style="z-index: 7000;">
+      <div class="modal-content" style="width: min(92vw, 500px);">
+        <h3>Pattern Editor</h3>
+        <div class="row">
+          <label>Width: <input id="patternWidth" type="number" value="2" min="1" style="width:50px;"></label>
+          <label>Height: <input id="patternHeight" type="number" value="2" min="1" style="width:50px;"></label>
+          <button id="setPatternSizeBtn">Set Size</button>
+        </div>
+        <div class="row" style="margin-top: 12px; gap: 8px;">
+          <label>Tool:
+            <select id="patternToolSelect">
+              <option value="cell">Pencil</option>
+              <option value="fill">Fill</option>
+              <option value="picker">Picker</option>
+              <hr>
+              <option value="clear">Clear All</option>
+              <option value="rotate90">Rotate 90° CW</option>
+              <option value="mirrorH">Mirror H</option>
+              <option value="mirrorV">Mirror V</option>
+              <option value="nudge">Nudge...</option>
+            </select>
+          </label>
+          <div class="divider-v"></div>
+          <div id="patternPalette" class="palette-grid" style="grid-template-columns: repeat(8, 18px); grid-auto-rows: 18px; gap: 2px;"></div>
+          <button id="importPatternPngBtn">Import PNG</button>
+          <input id="patternPngInput" type="file" accept="image/*" style="display:none;">
+          <button id="exportPatternPngBtn">Export PNG</button>
+        </div>
+        <div class="editor-viewport">
+          <div id="patternGrid" class="editor" style="--grid-size:2; gap: 2px; margin: 16px 0; max-width: 400px; aspect-ratio: 1/1;"></div>
+        </div>
+        <div class="row" style="margin-top: 16px;">
+          <button id="savePatternBtn">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="subsetImportModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>Subset Importer</h3>
+        <p class="small">Import specific character sets from existing gallery fonts.</p>
+        <div class="row">
+          <label>Subset:
+            <select id="subsetSelect">
+              <option value="numbers">Numbers (0-9)</option>
+              <option value="symbols">Symbols (@#$&*...)</option>
+              <option value="uppercase">Uppercase (A-Z)</option>
+              <option value="lowercase">Lowercase (a-z)</option>
+            </select>
+          </label>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <label>Source Font:
+            <select id="subsetSourceSelect" style="width: 100%;">
+              <option value="">-- Load Gallery First --</option>
+            </select>
+          </label>
+        </div>
+        <div class="row" style="margin-top:16px;">
+          <button id="confirmSubsetImportBtn">Import Subset</button>
+          <button id="cancelSubsetImportBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="spriteSlicerModal" class="modal" aria-hidden="true">
+      <div class="modal-content" style="width: min(95vw, 900px);">
+        <h3>Character Map Slicer</h3>
+        <p class="small">Load a sprite sheet and slice it into font characters.</p>
+        <div class="row">
+          <input type="file" id="slicerFileInput" accept="image/*" style="display:none;">
+          <button id="selectSlicerImgBtn">Select Sprite Sheet</button>
+          <label>Cols: <input id="slicerCols" type="number" value="16" min="1" style="width:50px;"></label>
+          <label>Rows: <input id="slicerRows" type="number" value="6" min="1" style="width:50px;"></label>
+          <label>Char W: <input id="slicerW" type="number" value="8" min="1" style="width:50px;"></label>
+          <label>Char H: <input id="slicerH" type="number" value="8" min="1" style="width:50px;"></label>
+          <label>Zoom: 
+            <select id="slicerZoom" style="width:60px;">
+              <option value="1" selected>1x</option>
+              <option value="2">2x</option>
+              <option value="4">4x</option>
+              <option value="8">8x</option>
+              <option value="10">10x</option>
+            </select>
+          </label>
+          <div class="row" style="margin-top: 4px;">
+            <label>Off X: <input id="slicerOffX" type="number" value="0" min="0" style="width:50px;"></label>
+            <label>Off Y: <input id="slicerOffY" type="number" value="0" min="0" style="width:50px;"></label>
+            <label>Gap X: <input id="slicerGapX" type="number" value="0" min="0" style="width:50px;"></label>
+            <label>Gap Y: <input id="slicerGapY" type="number" value="0" min="0" style="width:50px;"></label>
+            <label title="Skip 1px on all sides of each cell during extraction"><input id="slicerHasBorder" type="checkbox"> Has Border (1px)</label>
+            <label title="Compounding Y offset applied to each subsequent row"><input id="slicerSkipFirstRowY" type="checkbox"> Skip 1st Row Y</label>
+            <label title="Compounding X offset applied to each subsequent column"><input id="slicerSkipFirstColX" type="checkbox"> Skip 1st Col X</label>
+            
+            <div class="row" style="margin-top: 4px; padding: 4px; background: rgba(0,0,0,0.05); border-radius: 4px;">
+              <label>Col: <select id="slicerColSelect" style="width:50px;"></select></label>
+              <label>Column Offset: <input id="slicerColXOffsetVal" type="number" value="0" style="width:60px;"></label>
+              <div class="divider-v"></div>
+              <label>Row: <select id="slicerRowSelect" style="width:50px;"></select></label>
+              <label>Row Offset: <input id="slicerRowYOffsetVal" type="number" value="0" style="width:60px;"></label>
+              <button id="updateSlicerBtn">Refresh Grid</button>
+            </div>
+          </div>
+        </div>
+        <div class="editor-viewport" style="margin-top:16px; border:1px solid #ccc; background:#eee; min-height:300px; max-height:450px;">
+          <div id="slicerPreviewContainer" style="position:relative; display:inline-block;">
+             <canvas id="slicerCanvas"></canvas>
+             <canvas id="slicerGridCanvas" style="position:absolute; inset:0; pointer-events:none;"></canvas>
+          </div>
+        </div>
+        <div class="row" style="margin-top:16px;">
+          <button id="confirmSlicerImportBtn">Import All Sliced Cells</button>
+          <button id="closeSlicerBtn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="selectionImporterModal" class="modal" aria-hidden="true">
+      <div class="modal-content" style="width: min(95vw, 1000px); max-height: 90vh; display: flex; flex-direction: column;">
+        <h3>Manual Selection Importer</h3>
+        <p class="small">Click and drag on the image to select a region. Use the preview to refine the extraction.</p>
+        
+        <div class="row">
+          <input type="file" id="selectionFileInput" accept="image/*" style="display:none;">
+          <button id="selectSelectionImgBtn">Select Image</button>
+          <label>Mode: 
+            <select id="selectionMode">
+              <option value="bw" selected>B&W (Threshold)</option>
+              <option value="color">Color (Palette)</option>
+            </select>
+          </label>
+          <label id="thresholdLabel">Threshold: <input id="selectionThreshold" type="range" min="0" max="255" value="128" style="vertical-align: middle;"></label>
+          <label id="invertLabel"><input id="selectionInvert" type="checkbox"> Invert</label>
+          <label>Zoom: 
+            <select id="selectionZoom">
+              <option value="1" selected>1x</option>
+              <option value="2">2x</option>
+              <option value="4">4x</option>
+              <option value="8">8x</option>
+              <option value="10">10x</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="display: flex; gap: 16px; flex: 1; min-height: 0; margin-top: 12px;">
+          <!-- Source Image Viewport -->
+          <div class="editor-viewport" style="flex: 2; border: 1px solid #777; background: #555; overflow: auto; position: relative;">
+            <canvas id="selectionSourceCanvas" style="cursor: crosshair;"></canvas>
+            <div id="selectionMarquee" style="position: absolute; border: 1px dashed white; box-shadow: 0 0 0 1px black; pointer-events: none; display: none;"></div>
+          </div>
+
+          <!-- Preview & Mapping Panel -->
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 200px;">
+            <div class="panel" style="padding: 8px; background: #f0f0f0; flex: 1; overflow-y: auto;">
+              <h4 style="margin: 0 0 8px 0;">Preview</h4>
+              <div style="background: #fff; border: 1px solid #ccc; aspect-ratio: 1/1; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                <canvas id="selectionPreviewCanvas" style="image-rendering: pixelated; width: 100%; height: auto;"></canvas>
+              </div>
+              <div class="small" id="selectionInfo" style="margin-top: 4px;">No selection</div>
+              
+              <div class="divider"></div>
+              
+              <label>Target Character:
+                <select id="selectionCharSelect" style="width: 100%; margin-top: 4px;">
+                </select>
+              </label>
+              
+              <button id="importSelectionBtn" style="width: 100%; margin-top: 12px;" disabled>Import into Character</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top: 16px; justify-content: flex-end;">
+          <button id="closeSelectionImporterBtn" style="background: #777;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="nibModal" class="modal" aria-hidden="true" style="z-index: 7000;">
+      <div class="modal-content" style="width: min(92vw, 300px);">
+        <h3>Nib Editor</h3>
+        <div class="row">
+          <label>Size: <input id="nibSizeInput" type="number" value="3" min="1" max="8" style="width:50px;"></label>
+          <button id="setNibSizeBtn">Set</button>
+        </div>
+        <div class="editor-viewport" style="margin: 16px 0; border: 1px solid #ccc; background: #eee;">
+          <div id="nibGrid" class="editor" style="--grid-size:3; gap: 2px; aspect-ratio: 1/1; margin: auto;"></div>
+        </div>
+        <div class="row" style="justify-content: flex-end;">
+          <button id="saveNibBtn">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="unicodePickerModal" class="modal" aria-hidden="true">
+      <div class="modal-content" style="width: min(95vw, 900px); display: flex; flex-direction: column;">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <h3 style="margin:0;">Character Map Explorer</h3>
+          <button id="cancelUnicodeBtn" style="background:#777;">Close</button>
+        </div>
+        
+        <div class="row" style="gap: 12px; margin-bottom: 12px;">
+          <input id="unicodeSearch" type="text" placeholder="Search Hex, Name, or Char..." style="flex:1;">
+          <button id="prevUnicodePage">← Prev</button>
+          <span id="unicodePageInfo" class="small" style="min-width: 80px; text-align: center;">Page 1</span>
+          <button id="nextUnicodePage">Next →</button>
+          <div class="divider-v"></div>
+          <button id="confirmUnicodeBtn" style="background:#2e7d32;">Add Selected (0)</button>
+        </div>
+
+        <div class="row" style="gap: 8px; margin-bottom: 12px;">
+          <span class="small">Quick add:</span>
+          <button id="addArmenianCharsBtn" type="button">Armenian (Հայերեն)</button>
+          <span id="unicodeScriptStatus" class="small" role="status" aria-live="polite"></span>
+        </div>
+        
+        <div class="pua-entry">
+          <label for="unicodeCodePointInput">Add Private Use code point</label>
+          <div class="pua-entry-controls">
+            <input id="unicodeCodePointInput" type="text" inputmode="text" autocomplete="off"
+                   placeholder="U+E000 or E000, E001" aria-describedby="unicodePuaHelp">
+            <button id="addPuaBtn" type="button">Add PUA</button>
+          </div>
+          <div id="unicodePuaHelp" class="small">PUA ranges: U+E000–F8FF, U+F0000–FFFFD, and U+100000–10FFFD.</div>
+          <div id="unicodePuaStatus" class="small" role="status" aria-live="polite"></div>
+        </div>
+        
+        <div id="unicodeGrid" class="unicode-explorer-grid">
+          <!-- Populated by script -->
+        </div>
+        <p class="small" style="margin-top: 8px;">Codes shown: <span style="color:#2962ff">U+Hex</span> | <span style="color:#d32f2f">ASCII</span> | <span style="color:#2e7d32">PETSCII</span></p>
+      </div>
+    </div>
+
+    <div id="patternNudgeModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>Nudge Pattern</h3>
+        <div class="row">
+          <label>Amount (pixels):
+            <input id="patternNudgeAmountInput" type="number" value="1" min="1" style="width: 60px;">
+          </label>
+          <label>Direction:
+            <select id="patternNudgeDirectionSelect">
+              <option value="up">Up</option>
+              <option value="down">Down</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </label>
+        </div>
+        <div class="row" style="margin-top: 16px;">
+          <button id="confirmPatternNudgeBtn">Nudge</button>
+          <button id="cancelPatternNudgeBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="kerningModal" class="modal" aria-hidden="true">
+      <div class="modal-content" style="width: min(95vw, 800px);">
+        <div class="row" style="justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 16px;">
+          <h3 style="margin:0;">Interactive Kerning Editor</h3>
+          <button id="closeKerningModalBtn" style="background:#ccc; color:#333;">Close</button>
+        </div>
+        
+        <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 300px;">
+            <p class="small">Adjust pairs to fix collisions or gaps. Negative = Closer.</p>
+            <div class="panel" style="background: #f9f9f9;">
+              <div class="row" style="gap: 8px; align-items: flex-end;">
+                <label style="flex:1;">Left
+                  <input id="kernLeft" type="text" maxlength="1" placeholder="A" style="width:100%; margin-top:4px; text-align:center;">
+                </label>
+                <label style="flex:1;">Right
+                  <input id="kernRight" type="text" maxlength="1" placeholder="V" style="width:100%; margin-top:4px; text-align:center;">
+                </label>
+                <label style="flex:1;">Offset (px)
+                  <input id="kernOffset" type="number" value="-1" style="width:100%; margin-top:4px;">
+                </label>
+                <button id="addKernBtn" style="height: 32px;">Update</button>
+              </div>
+            </div>
+
+            <div id="kerningList" style="max-height: 400px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; background: #fff;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                <thead style="background: #eee; position: sticky; top: 0;">
+                  <tr>
+                    <th style="padding: 8px; text-align: left;">Pair</th>
+                    <th style="padding: 8px; text-align: center;">Preview</th>
+                    <th style="padding: 8px; text-align: center;">Offset</th>
+                    <th style="padding: 8px; text-align: right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="kerningTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="flex: 1; min-width: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #444; border-radius: 8px; padding: 16px;">
+            <div id="kerningLivePreviewWrap" style="background: #fff; width: 100%; min-height: 200px; border-radius: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+               <canvas id="kerningLiveCanvas" style="image-rendering: pixelated;"></canvas>
+            </div>
+            <p class="small" style="color: #fff; margin-top: 12px;">Real-time Kerning Preview</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="bmfontImportModal" class="modal" aria-hidden="true">
+      <div class="modal-content" style="width: min(92vw, 450px);">
+        <h3>Import AngelCode BMFont</h3>
+        <p class="small">Upload the font definition (.fnt) and the texture sheet (.png) together.</p>
+        <div class="panel">
+          <label class="small">1. Definition File (.fnt)</label>
+          <div class="row" style="margin: 4px 0 12px 0;">
+             <input type="file" id="bmfFntFile" accept=".fnt" style="font-size: 11px; flex: 1;">
+          </div>
+          <label class="small">2. Texture Image (.png)</label>
+          <div class="row" style="margin: 4px 0 12px 0;">
+             <input type="file" id="bmfPngFile" accept=".png" style="font-size: 11px; flex: 1;">
+          </div>
+          <button id="confirmBMFImportBtn" style="width: 100%; padding: 12px;">Import Font</button>
+        </div>
+        <div class="row" style="justify-content: flex-end; margin-top: 12px;">
+          <button id="closeBMFModalBtn" style="background: #777;">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="diacriticAlignModal" class="modal" aria-hidden="true">
+      <div class="modal-content" style="width: min(95vw, 700px);">
+        <div class="row" style="justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 16px;">
+          <h3 style="margin:0;">Advanced Diacritic Aligner</h3>
+          <button id="closeDiacriticModalBtn" style="background:#ccc; color:#333;">Close</button>
+        </div>
+        
+        <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 250px;">
+            <div class="panel" style="background:#f9f9f9; padding: 12px;">
+              <label class="small">1. Select Reference (Diacritic)</label>
+              <select id="diacriticRefSelect" style="width:100%; margin: 4px 0 12px 0;"></select>
+              
+              <label class="small">2. Example Base Glyph</label>
+              <select id="diacriticBaseSelect" style="width:100%; margin: 4px 0 12px 0;">
+                <option value="e">e</option><option value="E">E</option>
+                <option value="a">a</option><option value="A">A</option>
+                <option value="i">i</option><option value="I">I</option>
+                <option value="o">o</option><option value="O">O</option>
+                <option value="u">u</option><option value="U">U</option>
+                <option value="n">n</option><option value="N">N</option>
+              </select>
+
+              <label class="small">3. Vertical Offset (Baseline-Relative)</label>
+              <div class="row" style="margin-top:4px;">
+                <input id="diacriticOffsetSlider" type="range" min="-16" max="16" value="0" style="flex:1;">
+                <input id="diacriticOffsetValue" type="number" value="0" style="width:50px;">
+              </div>
+
+              <label class="small">4. Horizontal Offset</label>
+              <div class="row" style="margin-top:4px;">
+                <input id="diacriticHOffsetSlider" type="range" min="-16" max="16" value="0" style="flex:1;">
+                <input id="diacriticHOffsetValue" type="number" value="0" style="width:50px;">
+              </div>
+
+              <div class="divider"></div>
+
+              <label class="small">5. Additional Affected Characters</label>
+              <div id="diacriticTargetsGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 4px; max-height: 100px; overflow-y: auto; background: #fff; border: 1px solid #ddd; padding: 4px; margin: 4px 0; border-radius: 4px;"></div>
+              <p class="tiny-label" style="text-align: left; text-transform: none;">Select other standalone marks to nudge by the same amount.</p>
+
+              <div class="divider"></div>
+
+              <label class="small">6. Build Composite Glyphs (Base + Mark)</label>
+              <div id="diacriticBuildGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; max-height: 120px; overflow-y: auto; background: #fff; border: 1px solid #ddd; padding: 4px; margin: 4px 0; border-radius: 4px;"></div>
+              <p class="tiny-label" style="text-align: left; text-transform: none;">Build new unicode glyphs using this mark and offset.</p>
+              
+              <button id="applyDiacriticAlignBtn" style="width: 100%; margin-top: 12px;">Apply Alignment & Build</button>
+            </div>
+          </div>
+
+          <div style="flex: 1; min-width: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #555; border-radius: 8px; padding: 16px;">
+            <div id="diacriticPreviewWrap" style="background: #fff; border: 2px solid #2962ff; position: relative; width: 256px; height: 256px; image-rendering: pixelated;">
+               <canvas id="diacriticPreviewCanvas" width="256" height="256" style="width: 100%; height: 100%;"></canvas>
+            </div>
+            <p class="small" style="color: #fff; margin-top: 8px;">Real-time Layer Preview</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="replaceColorModal" class="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3>Replace Color (Font-Wide)</h3>
+        <p class="small">This will replace all instances of one color with another across every character in the font.</p>
+        <div class="row" style="margin-top: 12px; gap: 20px;">
+          <div style="flex: 1;">
+            <label class="small">From Color:</label>
+            <div id="replaceFromPalette" class="palette-grid" style="margin-top: 8px;"></div>
+          </div>
+          <div style="flex: 1;">
+            <label class="small">To Color:</label>
+            <div id="replaceToPalette" class="palette-grid" style="margin-top: 8px;"></div>
+          </div>
+        </div>
+        <div class="row" style="margin-top: 16px; justify-content: space-between;">
+          <div class="small">
+            Replacing <span id="replaceFromPreview" style="display:inline-block; width:12px; height:12px; border:1px solid #ccc; vertical-align:middle;"></span> 
+            with <span id="replaceToPreview" style="display:inline-block; width:12px; height:12px; border:1px solid #ccc; vertical-align:middle;"></span>
+          </div>
+          <div>
+            <button id="confirmReplaceColorBtn">Replace All</button>
+            <button id="cancelReplaceColorBtn" style="background:#777;">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="metadataModal" class="modal" aria-hidden="true">
+      <div class="modal-content" style="width: min(92vw, 600px);">
+        <div class="row" style="justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 16px;">
+          <h3 style="margin:0;">Font Metadata & Licensing</h3>
+          <button id="closeMetadataModalBtn" style="background:#ccc; color:#333;">Close</button>
+        </div>
+        
+        <p class="small">This information is embedded into the name table of exported .OTF, .TTF, and .WOFF2 files.</p>
+        
+        <div class="panel">
+          <div class="row" style="margin-bottom: 12px;">
+            <label style="flex:1;">Designer Name
+              <input id="metaDesigner" type="text" placeholder="e.g. Jane Doe" style="width:100%; margin-top:4px;">
+            </label>
+            <label style="flex:1;">Designer URL
+              <input id="metaDesignerURL" type="text" placeholder="https://yourportfolio.com" style="width:100%; margin-top:4px;">
+            </label>
+          </div>
+          <div class="row" style="margin-bottom: 12px;">
+            <label style="flex:1;">Copyright Notice
+              <input id="metaCopyright" type="text" placeholder="e.g. Copyright (c) 2026, Jane Doe" style="width:100%; margin-top:4px;">
+            </label>
+          </div>
+          <div class="row" style="margin-bottom: 12px;">
+            <label style="flex:1;">License URL
+              <input id="metaLicenseURL" type="text" placeholder="e.g. https://creativecommons.org/publicdomain/zero/1.0/" style="width:100%; margin-top:4px;">
+            </label>
+          </div>
+          
+          <div style="background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 12px; border-radius: 6px; margin: 16px 0;">
+            <p class="small" style="margin: 0 0 8px 0; font-weight: bold;">⚠️ Gallery Submission Terms:</p>
+            <ul class="small" style="margin: 0; padding-left: 16px;">
+              <li>If this font is submitted to the public gallery, the <strong>Copyright</strong> and <strong>License</strong> fields will be stripped and replaced with <strong>CC0 1.0 Universal</strong>.</li>
+              <li>Any font or glyph already in the font gallery is <strong>CC0</strong> and cannot be claimed or reclaimed for copyright status.</li>
+            </ul>
+          </div>
+          
+          <button id="saveMetadataBtn" style="width: 100%; padding: 12px;">Save Metadata</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="configModal" class="modal" aria-hidden="true">
+      <div class="modal-content" style="width: min(92vw, 800px);">
+        <div class="row" style="justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 16px;">
+          <h2 style="margin:0;">Configuration & Migration</h2>
+          <button id="closeConfigBtn" style="background:#ccc; color:#333;">Close</button>
+        </div>
+        
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="db-config">Database Config</button>
+          <button class="tab-btn" data-tab="db-scripts">Setup Scripts</button>
+          <button class="tab-btn" data-tab="migration">Migration Wizard</button>
+          <button class="tab-btn" data-tab="tests">Test Suite</button>
+        </div>
+
+        <div id="db-config" class="tab-content show">
+          <div class="panel" style="background:#fff3cd; border-color:#ffeeba; color:#856404; margin-bottom:16px;">
+            <h4 style="margin-top:0;">Font Health & Repair</h4>
+            <p class="small">Scan your current font for corrupted character data, incorrect pixel lengths, or legacy formatting issues.</p>
+            <button id="repairFontBtn" style="background:#856404;">Scan & Repair Current Font</button>
+          </div>
+          <h3>Custom Database Host</h3>
+          <p class="small">Set a custom API endpoint to use your own backend instead of Websim's built-in socket. Note: Requires a compatible REST API implementation.</p>
+          <div class="row">
+            <label style="flex:1;">API Base URL:
+              <input id="customApiUrl" type="text" placeholder="https://api.yourdomain.com/v1" style="width:100%;">
+            </label>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <label><input type="checkbox" id="useCustomDb"> Use Custom Database Host</label>
+          </div>
+          <button id="saveConfigBtn" style="margin-top:16px;">Save Configuration</button>
+        </div>
+
+
+
+        <div id="db-scripts" class="tab-content">
+          <h3>Database Setup Scripts (SQL)</h3>
+          <p class="small">Run these scripts on your SQL database (PostgreSQL/MySQL) to create the necessary tables for font storage.</p>
+          <textarea id="sqlScriptsArea" readonly style="height: 250px; background: #f4f4f4;"></textarea>
+          <button id="copySqlBtn" style="margin-top:8px;">Copy SQL to Clipboard</button>
+        </div>
+
+        <div id="migration" class="tab-content">
+          <h3>Migration Wizard</h3>
+          <p class="small">Transfer your entire gallery between database environments. You can export everything as a Migration Bundle (JSON) or import one.</p>
+          
+          <div class="panel" style="background:#f9f9f9;">
+            <h4>Export Data</h4>
+            <p class="small">Current gallery contains <strong id="migrationCount">0</strong> fonts.</p>
+            <button id="exportMigrationBundleBtn">Export All Gallery Data (.json)</button>
+          </div>
+
+          <div class="panel" style="background:#f9f9f9;">
+            <h4>Import Data</h4>
+            <p class="small">Upload a Migration Bundle to populate your current database environment.</p>
+            <input type="file" id="migrationInput" accept=".json" style="display:none;">
+            <button id="importMigrationBundleBtn">Select Bundle & Start Import</button>
+            <div id="migrationProgress" style="display:none; margin-top:10px;">
+              <progress id="migrationProgressBar" value="0" max="100" style="width:100%;"></progress>
+              <div id="migrationStatus" class="small">Ready</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tests" class="tab-content">
+          <h3>Unit & Integration Tests</h3>
+          <p class="small">Run the internal test suite to verify codec integrity, transformations, and data normalization.</p>
+          <button id="runTestsBtn" style="background:#4caf50;">Run All Tests</button>
+          
+          <div id="testResults" style="margin-top:16px; border:1px solid #ddd; border-radius:4px; padding:12px; background:#fcfcfc; max-height:400px; overflow-y:auto; font-family:monospace; font-size:12px;">
+            <div class="small" style="color:#999;">Ready to run tests...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  <canvas id="hiddenCanvas" style="display:none;"></canvas>
+  <canvas id="tempCanvas" style="display:none;"></canvas>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "jszip": "https://esm.sh/jszip@3.10.1",
+        "pako": "https://esm.sh/pako@2.1.0",
+        "opentype.js": "https://esm.sh/opentype.js@1.3.4",
+        "brotli-wasm": "https://esm.sh/brotli-wasm@3.0.1",
+        "pako/dist/pako.esm.mjs": "https://esm.sh/pako@2.1.0"
+      }
+    }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="javascript/legacy_converter.js" defer></script>
+  <script src="javascript/script.js" type="module"></script>
+</body>
+</html>
