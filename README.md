@@ -2,8 +2,8 @@
 
 A browser-based pixel font editor and font gallery by Raymond Curtis Dukes. This project is currently **v524** on WebSim.
 
-![Editor screenshot](uploads/IMG_0934.jpeg)
-![Editor screenshot](uploads/IMG_0933.jpeg)
+![Editor screenshot](Uploads/IMG_0934.jpeg)
+![Editor screenshot](Uploads/IMG_0933.jpeg)
 
 - [Open the project on WebSim](https://websim.com/@RaymondDukes706/font-editor-gallery-secure-2)
 - [Open the hosted app](https://TheFontEditor.on.websim.com)
