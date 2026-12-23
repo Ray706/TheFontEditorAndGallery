@@ -2,7 +2,6 @@
 
 A browser-based pixel font editor and font gallery by Raymond Curtis Dukes. This project is currently **v524** on WebSim.
 
-![Editor screenshot](Uploads/IMG_0934.jpeg)
 ![Editor screenshot](Uploads/IMG_0933.jpeg)
 
 - [Open the project on WebSim](https://websim.com/@RaymondDukes706/font-editor-gallery-secure-2)
@@ -20,6 +19,8 @@ https://www.patreon.com/RaymondDukes/posts/public-font-and-174877688
 - Export fonts and assets in formats including BIN, OTF, TTF, WOFF, WOFF2, SVG, BMFont, and game-engine formats
 - Browse, search, preview, and submit fonts to the gallery
 - Undo, redo, and review edit history
+
+![Editor screenshot](Uploads/IMG_0934.jpeg)
 
 ## Run locally
 
