@@ -10,6 +10,8 @@ A browser-based pixel font editor and font gallery by Raymond Curtis Dukes. This
 More information is available on the author's Patreon:
 https://www.patreon.com/RaymondDukes/posts/public-font-and-174877688
 
+![Editor screenshot](Uploads/IMG_1327.jpeg)
+
 ## Features
 
 - Draw and edit glyphs on a configurable pixel grid with multiple colors
